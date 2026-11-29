@@ -30,16 +30,13 @@ def _parse_number(x) -> Optional[float]:
     except ValueError:
         pass
     unit = 1
-    if "亿" in x:
-        unit = 1
-        x = x.replace("亿", "")
-    elif "万" in x:
-        unit = 1e-4
-        x = x.replace("万", "")
-    try:
-        return round(float(x) * unit, 2)
-    except ValueError:
-        return None
+    for suffix, factor in (("万亿", 1e4), ("千亿", 1e3), ("亿", 1.0), ("万", 1e-4)):
+        if x.endswith(suffix):
+            try:
+                return round(float(x[: -len(suffix)]) * factor, 2)
+            except ValueError:
+                return None
+    return None
 
 
 def _filter_annual(df: pd.DataFrame) -> pd.DataFrame:

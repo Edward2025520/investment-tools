@@ -107,7 +107,7 @@ def plot_industry_mix(df: pd.DataFrame, out: Path) -> None:
 
 
 def _trap_gap(df: pd.DataFrame) -> pd.DataFrame:
-    """候选按 gap = PB分位 − PE分位 排序。
+    """候选按 gap = PB分位 - PE分位 排序。
 
     gap 为正：PE 分位低于 PB 分位，盈利相对净资产在高位，低 PE 是盈利撑的。
     gap 为负：股价/净资产分位更低，而盈利已在下行。
@@ -276,11 +276,11 @@ def write_markdown(df: pd.DataFrame, out: Path, meta: dict, index_name: str = "�
 “PE 看着便宜”。后者更危险——盈利一旦均值回归，PE 会立刻从便宜跳到贵。
 区分二者要看 PB 分位：PB 的分母是净资产，比 PE 的盈利稳定得多。
 
-对 {len(cand)} 只候选定义 `gap = PB分位 − PE分位`：
+对 {len(cand)} 只候选定义 `gap = PB分位 - PE分位`：
 
 - **A 组 gap ≥ {TRAP_GAP:.2f}**：PE 分位明显低于 PB 分位 → 盈利相对净资产处在
   历史高位，低 PE 是盈利撑出来的。共 {len(tgroup_a)} 只。
-- **B 组 gap ≤ −{TRAP_GAP:.2f}**：PB 分位明显低于 PE 分位 → 净资产角度便宜，
+- **B 组 gap ≤ -{TRAP_GAP:.2f}**：PB 分位明显低于 PE 分位 → 净资产角度便宜，
   但盈利已经在下行。共 {len(tgroup_b)} 只。
 - **其余 {len(tgroup_mid)} 只**两个信号一致，便宜的来源更可能是股价本身。
 

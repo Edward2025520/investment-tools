@@ -1,10 +1,18 @@
 """生成用户操作手册 .docx。"""
 
+import sys
 from pathlib import Path
+
 from docx import Document
 from docx.shared import Pt, Inches, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.style import WD_STYLE_TYPE
+
+_project_root = Path(__file__).resolve().parents[2]
+if str(_project_root) not in sys.path:
+    sys.path.insert(0, str(_project_root))
+
+from tools.common.console import ensure_console  # noqa: E402
 
 OUTPUT_PATH = Path(__file__).resolve().parent / "A股年报爬取工具使用说明.docx"
 
@@ -261,5 +269,6 @@ python tools/stock_reports/fetch_reports.py 600519 --years 3 --force""")
 
 
 if __name__ == "__main__":
+    ensure_console()
     path = build_doc()
     print(f"文档已生成：{path}")

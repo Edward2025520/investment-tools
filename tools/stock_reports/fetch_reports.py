@@ -10,6 +10,7 @@ _project_root = Path(__file__).resolve().parents[2]
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
+from tools.common.console import ensure_console  # noqa: E402
 from tools.stock_reports import cninfo_client  # noqa: E402
 from tools.stock_reports import hkex_client  # noqa: E402
 
@@ -73,6 +74,7 @@ def print_summary(code: str, result: dict) -> None:
 
 
 def main() -> None:
+    ensure_console()
     args = parse_args()
     code = args.stock_code
 

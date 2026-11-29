@@ -2,6 +2,7 @@
 
 import datetime
 import json
+import os
 import re
 import time
 import warnings
@@ -114,6 +115,75 @@ def _load_hierarchy():
         raise RuntimeError("申万层级获取失败且无本地缓存（legulegu 不可用），请稍后重试")
 
 
+def _lock_age() -> Optional[float]:
+    """锁文件已存在多少秒；不存在返回 None。"""
+    try:
+        return time.time() - Path(config.LOCK_PATH).stat().st_mtime
+    except OSError:
+        return None
+
+
+def _try_acquire_lock() -> bool:
+    """原子建锁文件；返回 True 表示本进程持锁（finally 里必须释放）。"""
+    path = Path(config.LOCK_PATH)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    except OSError as e:
+        print(f"[警告] 行业映射锁不可用（{e}），本进程不加锁")
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(f"pid={os.getpid()}\nstart={datetime.datetime.now().isoformat()}\n")
+    return True
+
+
+def _release_lock() -> None:
+    try:
+        Path(config.LOCK_PATH).unlink()
+    except OSError:
+        pass
+
+
+def _wait_for_cache() -> Optional[dict]:
+    """别家正在建映射时轮询等它写缓存；返回 None 表示等不到、需要自己建。"""
+    cache = Path(config.CACHE_PATH)
+    start = time.time()
+    while True:
+        mapping = _read_cache(cache, refresh=False, quiet=True)
+        if mapping is not None:
+            print("  另一进程已完成行业映射构建，直接复用")
+            return mapping
+
+        age = _lock_age()
+        if age is None:  # 锁没了但缓存仍不可用：持锁进程失败退出，自己来
+            return None
+        if age > config.LOCK_STALE_SECONDS:
+            print(f"[警告] 行业映射构建锁已陈旧（{age:.0f}s），清除后由本进程构建")
+            _release_lock()
+            return None
+        if time.time() - start > config.LOCK_WAIT_SECONDS:
+            print(f"[警告] 等待行业映射超时（{config.LOCK_WAIT_SECONDS}s），改由本进程构建")
+            return None
+        time.sleep(1)
+
+
+def _read_cache(cache: Path, refresh: bool, quiet: bool = False) -> Optional[dict]:
+    """读缓存；强制刷新、缺失、损坏或不完整都返回 None（表示需要重建）。"""
+    if refresh or not cache.exists():
+        return None
+    try:
+        mapping = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if len(mapping) >= _MIN_CACHE_SIZE:
+        return mapping
+    if not quiet:
+        print(f"[警告] 行业映射缓存不完整（{len(mapping)} 只），尝试重建")
+    return None
+
+
 def build_industry_map(refresh: bool = False, concurrency: int = 4) -> dict:
     """构建/加载 股票代码 → {简称, 申万1/2/3级, 市值} 全量映射。
 
@@ -121,26 +191,42 @@ def build_industry_map(refresh: bool = False, concurrency: int = 4) -> dict:
         1. legulegu —— 完整 1/2/3 级 + 真实市值
         2. 申万三级指数成分（akshare 走申万官网）—— 1/2/3 级完整，指数权重当市值
         3. 申万一级指数成分 —— 只有一级粒度，最粗
+
+    构建阶段用 data/industry_map.lock 做进程间互斥：多个工具同时冷启时只有
+    一个进程真去遍历几百个行业，其余等它写完后直接读缓存。
     """
     cache = Path(config.CACHE_PATH)
-    if cache.exists() and not refresh:
-        mapping = json.loads(cache.read_text(encoding="utf-8"))
-        if len(mapping) >= _MIN_CACHE_SIZE:
+    mapping = _read_cache(cache, refresh)
+    if mapping is not None:
+        return mapping
+
+    locked = _try_acquire_lock()
+    if not locked:
+        mapping = _wait_for_cache()
+        if mapping is not None:
             return mapping
-        print(f"[警告] 行业映射缓存不完整（{len(mapping)} 只），尝试重建")
+        locked = _try_acquire_lock()  # 等不到就尽量补票，补不到就无锁构建
 
     try:
-        return _build_map_legulegu(refresh, concurrency)
-    except RuntimeError as e:
-        print(f"[警告] legulegu 源不可用：{e}")
+        mapping = _read_cache(cache, refresh)  # 补票后再确认一次，别家可能刚写完
+        if mapping is not None:
+            return mapping
 
-    try:
-        return _build_map_sw_index()
-    except RuntimeError as e:
-        print(f"[警告] 申万三级指数源不可用：{e}")
+        try:
+            return _build_map_legulegu(refresh, concurrency)
+        except RuntimeError as e:
+            print(f"[警告] legulegu 源不可用：{e}")
 
-    print("[提示] 降级到申万一级行业指数成分股（仅一级粒度，--level 2/3 会退化为一级）")
-    return build_industry_map_index(refresh=True, concurrency=concurrency)
+        try:
+            return _build_map_sw_index()
+        except RuntimeError as e:
+            print(f"[警告] 申万三级指数源不可用：{e}")
+
+        print("[提示] 降级到申万一级行业指数成分股（仅一级粒度，--level 2/3 会退化为一级）")
+        return build_industry_map_index(refresh=True, concurrency=concurrency)
+    finally:
+        if locked:
+            _release_lock()
 
 
 def _build_map_legulegu(refresh: bool, concurrency: int) -> dict:

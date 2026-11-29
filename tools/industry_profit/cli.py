@@ -11,6 +11,7 @@ if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
 from tools.common import net
+from tools.common.console import ensure_console
 from tools.financial_crawler import utils as fc_utils
 from tools.industry_profit import analysis, chart, config, data
 
@@ -183,6 +184,7 @@ def process(code: str, years: int, level: int, base_dir: Path, mapping: dict,
 
 
 def main() -> None:
+    ensure_console()
     args = parse_args()
 
     codes = []

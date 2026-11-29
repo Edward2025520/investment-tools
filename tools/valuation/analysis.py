@@ -75,7 +75,7 @@ def quality_frame(frame: pd.DataFrame, years: int) -> dict:
 # ── intrinsic：两阶段现金流折现 ──
 
 def pick_base_fcf(frame: pd.DataFrame):
-    """默认 FCF0：最近一个 OCF−资本开支 > 0 的年。全非正 → None。"""
+    """默认 FCF0：最近一个 OCF-资本开支 > 0 的年。全非正 → None。"""
     fcf = (frame["OCF"] - frame["资本开支"]).dropna()
     pos = fcf[fcf > 0]
     if pos.empty:
@@ -129,7 +129,7 @@ def equity_per_share(frame: pd.DataFrame, q: dict, wacc, growth, term_g, years):
     notes = []
     base = pick_base_fcf(frame)
     if base is None:
-        return {"ok": False, "reason": "近 20 个年报期 FCF(=OCF−资本开支) 无一年为正，DCF 无可折现基数"}
+        return {"ok": False, "reason": "近 20 个年报期 FCF(=OCF-资本开支) 无一年为正，DCF 无可折现基数"}
     base_year, fcf0 = base
 
     price = q.get("price")
@@ -138,7 +138,7 @@ def equity_per_share(frame: pd.DataFrame, q: dict, wacc, growth, term_g, years):
         return {"ok": False, "reason": "行情快照缺失（现价/总市值），无法换算每股"}
     shares = round(mcap / price, 4)  # 亿股 = 总市值(亿元)/现价(元)
 
-    # EV → 股东价值：减净债务（短借+长借−货币资金）
+    # EV → 股东价值：减净债务（短借+长借-货币资金）
     bv = balance_point(frame)
     if bv is None:
         equity = None

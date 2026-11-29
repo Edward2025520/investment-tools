@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.common import net
+from tools.common.console import ensure_console
 from tools.screen_csi500 import config, report, report_docx, screen
 
 net.install_default_timeout()
@@ -27,6 +28,7 @@ def _out_dir(index_key: str) -> Path:
 
 
 def main() -> None:
+    ensure_console()
     ap = argparse.ArgumentParser(description="中证指数成分股分层筛选（描述性，不构成投资建议）")
     ap.add_argument("--index", default=config.DEFAULT_INDEX, choices=sorted(config.INDICES),
                     help="指数简称：500 或 1000（默认 500）")

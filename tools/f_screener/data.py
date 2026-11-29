@@ -102,18 +102,36 @@ def build_metrics(symbol: str, years: int = 8) -> pd.DataFrame:
 
     money_fields = [
         ("营业收入", "profit"), ("营业成本", "profit"), ("净利润", "profit"),
-        ("经营现金流", "cashflow"),
-        ("总资产", "balance"), ("长期负债", "balance"), ("实收资本", "balance"),
+        ("归母净利润", "profit"), ("扣非净利润", "profit"), ("少数股东损益", "profit"),
+        ("销售费用", "profit"), ("管理费用", "profit"), ("研发费用", "profit"),
+        ("财务费用", "profit"), ("利息费用", "profit"), ("投资收益", "profit"),
+        ("营业利润", "profit"), ("利润总额", "profit"),
+        ("经营现金流", "cashflow"), ("销售收现", "cashflow"), ("资本开支", "cashflow"),
+        ("折旧", "cashflow"), ("无形资产摊销", "cashflow"), ("长期待摊摊销", "cashflow"),
+        ("资产减值准备", "cashflow"), ("存货减少", "cashflow"),
+        ("经营性应收减少", "cashflow"), ("经营性应付增加", "cashflow"),
+        ("总资产", "balance"), ("负债合计", "balance"), ("股东权益合计", "balance"),
+        ("归母权益", "balance"), ("流动资产合计", "balance"), ("流动负债合计", "balance"),
+        ("应收账款", "balance"), ("存货", "balance"), ("固定资产", "balance"),
+        ("短期借款", "balance"), ("长期借款", "balance"), ("一年内到期负债", "balance"),
+        ("货币资金", "balance"), ("交易性金融资产", "balance"),
+        ("长期负债", "balance"), ("实收资本", "balance"),
+        ("资本公积", "balance"), ("未分配利润", "balance"),
     ]
     for field, table_name in money_fields:
         series = _extract(field, table_name, _as_money)
         if series is not None:
             out[field] = series.values
 
-    metric_fields = [("流动比率", "indicators"), ("销售毛利率", "indicators")]
+    metric_fields = [
+        ("流动比率", "indicators"), ("销售毛利率", "indicators"),
+        ("销售净利率", "indicators"), ("净资产收益率", "indicators"),
+        ("资产负债率", "indicators"),
+    ]
     for field, table_name in metric_fields:
         series = _extract(field, table_name, _as_metric)
         if series is not None:
             out[field] = series.values
 
+    out = out[~out.index.duplicated(keep="first")]
     return out

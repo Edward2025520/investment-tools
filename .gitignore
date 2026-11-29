@@ -2,3 +2,6 @@ data/
 __pycache__/
 *.pyc
 AGENTS.md
+web/node_modules/
+web/dist/
+.pytest_cache/

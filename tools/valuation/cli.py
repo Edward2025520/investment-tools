@@ -14,6 +14,7 @@ if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
 from tools.common import net
+from tools.common.console import ensure_console
 from tools.financial_crawler import utils as fc_utils
 from tools.valuation import analysis, chart, config, data
 
@@ -30,7 +31,7 @@ def parse_args() -> argparse.Namespace:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     q = sub.add_parser("quality", help="盈利质量：净利 vs 经营现金流 vs 自由现金流",
-                       description="把净利润还原成现金：逐年 归母/扣非净利、OCF、FCF(=OCF−资本开支)，"
+                       description="把净利润还原成现金：逐年 归母/扣非净利、OCF、FCF(=OCF-资本开支)，"
                                    "附 净利≠OCF 的桥明细与跨年现金含量。")
     q.add_argument("stock_code", nargs="?", help="A 股 6 位代码")
     q.add_argument("--codes", help="批量模式，逗号分隔")
@@ -40,7 +41,7 @@ def parse_args() -> argparse.Namespace:
     q.set_defaults(func=_cmd_quality)
 
     p = sub.add_parser("intrinsic", help="估值区间：两阶段现金流折现给区间",
-                       description="FCF0=经营现金流−资本开支，取最近正 FCF 年；显性期 Σ折现 + 永续终值，"
+                       description="FCF0=经营现金流-资本开支，取最近正 FCF 年；显性期 Σ折现 + 永续终值，"
                                    "减净债务 = 股东价值 → 每股。给区间不给买卖结论，数值由假设主导。")
     p.add_argument("stock_code", help="A 股 6 位代码")
     p.add_argument("--years", type=int, default=config.INTRINSIC_YEARS,
@@ -133,7 +134,7 @@ def _process_quality(code: str, years: int, base_dir: Path) -> bool:
     who = f"{code} {name}" if name else code
 
     print(f"\n{who}  盈利质量 · 单位：亿元 · 近 {res['n']} 个年报期（{res['years'][0]}~{res['years'][-1]}）")
-    print(f"  FCF(经营近似) = 经营现金流净额 − 资本开支；扣非差 = 归母 − 扣非")
+    print(f"  FCF(经营近似) = 经营现金流净额 - 资本开支；扣非差 = 归母 - 扣非")
     print(f"  {'-'*78}")
     print("  " + "".join(_pad(c, 13) for c in config.QUALITY_COLS))
     print(f"  {'-'*78}")
@@ -220,9 +221,9 @@ def _process_intrinsic(code: str, years: int, wacc: float, growth: float,
     print(f"  企业价值 EV(折现值)      = {res['ev']:>12.2f} 亿元")
     if res.get("net_debt") is not None:
         sign = "净现金" if res["net_debt"] < 0 else "净债务"
-        print(f"  − {sign}(短借+长借−货币资金) = {res['net_debt']:>12.2f} 亿元")
+        print(f"  - {sign}(短借+长借-货币资金) = {res['net_debt']:>12.2f} 亿元")
     else:
-        print(f"  − 净债务（缺报表科目，未扣）")
+        print(f"  - 净债务（缺报表科目，未扣）")
     print(f"  = 股东价值             = {res['equity']:>12.2f} 亿元")
     print(f"  ÷ 总股本 {res['shares']:.2f} 亿股")
     print(f"\n  每股内在价值（基准假设）≈ {res['per_share']:.0f} 元")
@@ -247,7 +248,7 @@ def _process_intrinsic(code: str, years: int, wacc: float, growth: float,
         ("WACC", _pct(res["wacc"])), ("显性增速g", _pct(res["growth"])),
         ("永续增速gt", _pct(res["term_g"])), ("显性期年数", str(res["years"])),
         ("总股本(亿股)", f"{res['shares']:.4f}"), ("现价(元)", f"{res['price']:.2f}"),
-        ("净债务(亿元,短借+长借−货币)", _fmt(res.get("net_debt"))),
+        ("净债务(亿元,短借+长借-货币)", _fmt(res.get("net_debt"))),
         ("企业价值EV(亿元)", f"{res['ev']:.2f}"),
         ("股东价值(亿元)", f"{res['equity']:.2f}"),
         ("每股价值-基准假设(元)", f"{res['per_share']:.2f}"),
@@ -395,6 +396,7 @@ def _process_relative(code: str, level: int, base_dir: Path, refresh_cache: bool
 
 
 def main() -> None:
+    ensure_console()
     args = parse_args()
     args.func(args)
 
